@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astronomy legends: 50 reels</title>
+<meta name="claude:search" content="A player for fifty short vertical animated reels about famous astronomers and space pioneers, drawn live in code on a canvas. Pick a reel from the list to watch stylized portraits, planets, comets, galaxies and black holes with bold pop-in captions. Like a short-form science video channel or a TikTok-style explainer series.">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#06060c;--ink:#f2f0ea;--acc:#ffcf3f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;max-width:1240px;margin:auto;padding:16px;height:100dvh}
+.stage{display:flex;flex-direction:column;align-items:center;gap:10px;min-height:0}
+canvas{height:calc(100dvh - 110px);aspect-ratio:9/16;max-width:100%;background:#000;border-radius:14px}
+nav{display:flex;gap:8px;align-items:center;width:min(100%,560px)}
+button{font:700 14px Inter,sans-serif;color:var(--ink);background:#1b1b24;border:1px solid #33333f;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#play{background:var(--acc);color:#1a1200;border:0;min-width:84px}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+ol{list-style:none;margin:0;padding:0;overflow-y:auto;border-left:1px solid #22222c}
+li button{width:100%;text-align:left;border:0;border-radius:0;background:none;padding:10px 14px;font-weight:500;display:flex;gap:10px}
+li button span{color:#8d8a99;width:2.2em;flex:none}
+li button[aria-current=true]{background:#1d1d2a;color:var(--acc)}
+h1{font:400 28px/1.05 Anton,Impact,sans-serif;margin:4px 14px 10px;letter-spacing:.5px}
+aside{display:flex;flex-direction:column;min-height:0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);height:auto}canvas{height:auto;width:100%}ol{max-height:50vh;border:0}}
+body.render main{display:block;padding:0}body.render aside,body.render nav{display:none}body.render canvas{width:1080px;height:1920px;border-radius:0}
+</style>
+</head>
+<body>
+<main>
+  <div class="stage">
+    <canvas id="cv" width="1080" height="1920" aria-label="Reel"></canvas>
+    <nav>
+      <button id="play">Play</button>
+      <button id="prev" aria-label="Previous reel">‹</button>
+      <button id="next" aria-label="Next reel">›</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
+    </nav>
+  </div>
+  <aside><h1>Astronomy legends</h1><ol id="list"></ol></aside>
+</main>
+<script src="reels.js"></script>
+<script src="engine.js"></script>
+<script src="timings.js" onerror="window.TIMINGS={}"></script>
+<script>
+{
+const E=window.ReelEngine,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+REELS.forEach((r,i)=>E.prep(r,i));
+const timingOf=r=>(window.TIMINGS||{})[r.id]||E.estTimings(r);
+const q=new URLSearchParams(location.search);
+if(q.has('render')){document.body.classList.add('render');
+  window.renderReel=(id,t)=>{const r=REELS.find(x=>x.id===id);E.draw(ctx,r,timingOf(r),t)};
+  window.reelTiming=id=>timingOf(REELS.find(x=>x.id===id));
+} else {
+  let idx=Math.max(0,REELS.findIndex(r=>'#'+r.id===location.hash)),T=0,playing=false,last=0;
+  const list=document.getElementById('list'),play=document.getElementById('play'),scrub=document.getElementById('scrub');
+  list.innerHTML=REELS.map((r,i)=>`<li><button data-i="${i}"><span>${i+1}</span>${r.name.replace(/[&<>"']/g,'')}</button></li>`).join('');
+  const sel=i=>{idx=(i+REELS.length)%REELS.length;T=0;history.replaceState(null,'','#'+REELS[idx].id);list.querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-current',j===idx))};
+  list.onclick=e=>{const b=e.target.closest('button');if(b){sel(+b.dataset.i);playing=true}};
+  play.onclick=()=>{if(T>=timingOf(REELS[idx]).total)T=0;playing=!playing};
+  document.getElementById('prev').onclick=()=>sel(idx-1);document.getElementById('next').onclick=()=>sel(idx+1);
+  scrub.oninput=()=>{T=scrub.value/1000*timingOf(REELS[idx]).total};
+  addEventListener('hashchange',()=>{const i=REELS.findIndex(r=>'#'+r.id===location.hash);if(i>=0&&i!==idx)sel(i)});
+  sel(idx);
+  const frame=now=>{const r=REELS[idx],tm=timingOf(r);if(playing){T+=(now-last)/1000;if(T>=tm.total){T=tm.total;playing=false}}last=now;
+    E.draw(ctx,r,tm,Math.min(T,tm.total-.001));scrub.value=Math.round(T/tm.total*1000);play.textContent=playing?'Pause':T>=tm.total?'Replay':'Play';requestAnimationFrame(frame)};
+  document.fonts.ready.then(()=>requestAnimationFrame(n=>{last=n;frame(n)}));
+}
+}
+</script>
+</body>
+</html>
