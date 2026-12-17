@@ -25,25 +25,27 @@ async function openPage() {
   return page;
 }
 
-function encoder(out, wav, total) {
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error',
+function encoder(out, wav, total, bed) {
+  // voice + ambient bed that ducks under the voice (sidechain), vivid color grade + soft vignette
+  return spawn('ffmpeg', ['-y', '-loglevel', 'error',
     '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
     '-i', wav,
-    '-f', 'lavfi', '-t', String(total), '-i', 'sine=f=55:r=48000',
-    '-f', 'lavfi', '-t', String(total), '-i', 'anoisesrc=c=brown:r=48000:a=0.5',
+    '-stream_loop', '-1', '-i', bed,
     '-filter_complex',
-    `[2][3]amix=2,lowpass=f=240,volume=0.12,afade=t=in:d=1,afade=t=out:st=${Math.max(0, total - 1.5)}:d=1.5[bed];` +
-    '[1]aresample=48000,loudnorm=I=-15:TP=-1.5[vo];[vo][bed]amix=inputs=2:duration=longest:normalize=0,apad[a]',
-    '-map', '0:v', '-map', '[a]', '-t', String(total),
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-pix_fmt', 'yuv420p', '-r', String(fps),
+    '[0:v]eq=saturation=1.25:contrast=1.05:gamma=1.05,vignette=angle=PI/9[v];' +
+    '[1:a]aresample=48000,loudnorm=I=-15:TP=-1.5,aformat=channel_layouts=stereo,asplit=2[vo][key];' +
+    `[2:a]atrim=0:${total},volume=0.42,afade=t=in:d=0.25,afade=t=out:st=${Math.max(0, total - 0.35)}:d=0.35[m];` +
+    '[m][key]sidechaincompress=threshold=0.02:ratio=6:attack=15:release=350[duck];' +
+    '[vo][duck]amix=inputs=2:duration=longest:normalize=0,apad[a]',
+    '-map', '[v]', '-map', '[a]', '-t', String(total),
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(fps),
     '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
-  return ff;
 }
 
 async function renderOne(page, id, n) {
   const { total } = await page.evaluate(id => reelTiming(id), id);
   const out = path.join(outDir, `${String(n).padStart(2, '0')}-${id}.mp4`);
-  const ff = encoder(out, path.join(dir, 'audio', id + '.wav'), total);
+  const ff = encoder(out, path.join(dir, 'audio', id + '.wav'), total, path.join(dir, 'music', `bed${(n - 1) % 4}.wav`));
   const frames = Math.ceil(total * fps);
   for (let f = 0; f < frames; f++) {
     const b64 = await page.evaluate((id, t) => { renderReel(id, t); return document.getElementById('cv').toDataURL('image/jpeg', 0.92).slice(23); }, id, f / fps);
