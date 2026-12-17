@@ -262,6 +262,11 @@ function capLines(words,maxW,size){c.font=`${size}px Anton,Impact,sans-serif`;co
   for(const wd of words){const ww=c.measureText(wd.t).width;if(w+ww>maxW&&lines.at(-1).length){lines.push([]);w=0}lines.at(-1).push({...wd,w:ww});w+=ww+sp}return{lines,sp}}
 function caption(text,el,accent){
   const words=text.split(' ').map(s=>({t:s.replace('*',''),hi:s.startsWith('*')}));
+  // a highlight carries through a multi-word name or title ("Nobel Prize", "A Brief History of Time")
+  const join=/^(of|the|de'?)$/,cap=/^[A-Z0-9]/;
+  for(let i=1;i<words.length;i++){const prev=words[i-1],w=words[i];
+    if(!prev.hi||/[.,!?:;]$/.test(prev.t))continue;
+    if(cap.test(w.t)||(join.test(w.t)&&cap.test(words[i+1]?.t||'')))w.hi=true}
   const size=84,{lines,sp}=capLines(words,920,size),lh=size*1.14,y0=1540-(lines.length-1)*lh/2;let k=0;
   lines.forEach((ln,li)=>{const tot=ln.reduce((s,w)=>s+w.w,0)+sp*(ln.length-1);let x=W/2-tot/2;
     for(const wd of ln){const ap=clamp((el-k*.075)/.16);if(ap>0){const pop=ap<1?.55+.5*eOut(ap):1;c.save();c.globalAlpha=ap;c.translate(x+wd.w/2,y0+li*lh);c.scale(pop,pop);txt(wd.t,0,0,size,wd.hi?accent:'#fff');c.restore()}x+=wd.w+sp;k++}});
